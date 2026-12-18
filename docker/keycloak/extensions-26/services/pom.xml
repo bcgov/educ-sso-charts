@@ -31,6 +31,8 @@
                                     <exclude>jmock:*</exclude>
                                     <exclude>*:xml-apis</exclude>
                                     <exclude>org.apache.maven:lib:tests</exclude>
+                                    <!-- Keycloak provides Netty. Bundling an older copy can break Vert.x. -->
+                                    <exclude>io.netty:*</exclude>
                                 </excludes>
                             </artifactSet>
                             <shadedArtifactAttached>false</shadedArtifactAttached>
