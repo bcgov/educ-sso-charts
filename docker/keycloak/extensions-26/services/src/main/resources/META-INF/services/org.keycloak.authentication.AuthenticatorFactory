@@ -1,0 +1,2 @@
+com.github.bcgov.keycloak.authenticators.SoamFirstTimeLoginAuthenticatorFactory
+com.github.bcgov.keycloak.authenticators.SoamPostLoginAuthenticatorFactory
