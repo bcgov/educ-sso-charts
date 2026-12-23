@@ -33,9 +33,19 @@ owner=${GITHUB_REPOSITORY%%/*}
 repo=${GITHUB_REPOSITORY#*/}
 cr upload --owner "$owner" --git-repo "$repo" --commit "$(git rev-parse HEAD)" \
   --package-path "$work/packages" --skip-existing
+export GH_TOKEN="$CR_TOKEN"
+# A release may exist even though its previous archive upload failed. Repair only
+# the missing asset; never use --clobber on an immutable published chart version.
+for archive in "$work/packages/"*.tgz; do
+  name=${archive##*/}
+  tag=${name%.tgz}
+  assets=$(gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' -- "$tag")
+  if ! printf '%s\n' "$assets" | grep -Fxq -- "$name"; then
+    gh release upload --repo "$GITHUB_REPOSITORY" -- "$tag" "$archive"
+  fi
+done
 # Old chart-releaser versions hash local packages even when upload was skipped.
 # Index the actual published assets, including releases from before this workflow.
-export GH_TOKEN="$CR_TOKEN"
 gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
   --jq '.[] | select(.draft == false) | select(any(.assets[]; .name | endswith(".tgz"))) | .tag_name' \
   > "$work/releases"
