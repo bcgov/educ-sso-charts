@@ -57,7 +57,11 @@ set -euo pipefail
 [[ "$1" == -n ]]
 shift 2
 case "$1 $2" in
-  'get -f') cat "$TEST_FIXTURE" ;;
+  'get -f')
+    # oc returns a List for multiple resources, not separate YAML documents.
+    yq -o=json '{"apiVersion":"v1","kind":"List","items":[.,
+      {"apiVersion":"v1","kind":"Service","metadata":{"name":"sso-patroni"}}]}' "$TEST_FIXTURE"
+    ;;
   'get hpa') echo '{"items":[]}' ;;
   'get deployment/backup-sso-keycloak-backup-storage') echo deployment/backup-sso-keycloak-backup-storage ;;
   'get deploy') echo '{"spec":{"selector":{"matchLabels":{"app":"sso-keycloak"}}}}' ;;

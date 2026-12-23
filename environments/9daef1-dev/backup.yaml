@@ -1,0 +1,42 @@
+# Install bcgov/backup-storage chart 0.1.19 as release sso-keycloak-backup-storage.
+fullnameOverride: backup-sso-keycloak-backup-storage
+image:
+  repository: ghcr.io/bcgov/backup-container
+  tag: 2.14.0@sha256:de4c3117cbb955bc73e48b19ac4ea948dc7067142083f723c0cbd18dc06dc085
+  pullPolicy: IfNotPresent
+backupConfig: |
+  postgres=sso-patroni:5432/ssokeycloak
+  0 1 * * * default ./backup.sh -s
+db:
+  secretName: sso-patroni-appusers
+  usernameKey: username-appuser1
+  passwordKey: password-appuser1
+persistence:
+  backup:
+    size: 10Gi
+    mountPath: /backups/
+    storageClassName: netapp-file-backup
+    storageAccessMode: ReadWriteMany
+  verification:
+    size: 10Gi
+    mountPath: /var/lib/pgsql/data
+    storageClassName: netapp-block-standard
+    storageAccessMode: ReadWriteOnce
+env:
+  ENVIRONMENT_NAME:
+    value: 9daef1-dev
+  ENVIRONMENT_FRIENDLY_NAME:
+    value: Keycloak staging
+  DAILY_BACKUPS:
+    value: '7'
+  WEEKLY_BACKUPS:
+    value: '4'
+  MONTHLY_BACKUPS:
+    value: '2'
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: '1'
+    memory: 1Gi

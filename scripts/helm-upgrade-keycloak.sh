@@ -66,7 +66,7 @@ previous_revision=$(helm history "$release" -n "$namespace" -o json | jq -er 'la
 [[ $(yq ea '[select(.kind == "Deployment" and .metadata.name == strenv(KEYCLOAK_DEPLOYMENT))] | length' "$work/release.yaml") == 1 ]]
 capture_live() {
   oc -n "$namespace" get -f "$work/release.yaml" -o yaml > "$work/list.yaml"
-  yq '(select(.kind == "List") | .items[]), select(.kind != "List")' "$work/list.yaml" > "$KEYCLOAK_LIVE"
+  yq '(select(.kind == "List") | .items[] | split_doc), select(.kind != "List")' "$work/list.yaml" > "$KEYCLOAK_LIVE"
 }
 capture_live
 replicas=$(yq 'select(.kind == "Deployment" and .metadata.name == strenv(KEYCLOAK_DEPLOYMENT)) | .spec.replicas' "$KEYCLOAK_LIVE")
