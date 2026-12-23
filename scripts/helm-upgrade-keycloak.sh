@@ -86,10 +86,12 @@ echo "Stopping $namespace/$KEYCLOAK_DEPLOYMENT (original replicas: $replicas)"
 oc -n "$namespace" scale "deployment/$KEYCLOAK_DEPLOYMENT" --current-replicas="$replicas" --replicas=0
 selector=$(oc -n "$namespace" get deploy "$KEYCLOAK_DEPLOYMENT" -o json |
   jq -r '.spec.selector.matchLabels | to_entries | map(.key+"="+.value) | join(",")')
-if [[ -n $(oc -n "$namespace" get pods -l "$selector" -o name) ]]; then
+pods=$(oc -n "$namespace" get pods -l "$selector" -o name)
+if [[ -n "$pods" ]]; then
   oc -n "$namespace" wait --for=delete pods -l "$selector" --timeout=180s
 fi
-[[ -z $(oc -n "$namespace" get pods -l "$selector" -o name) ]]
+pods=$(oc -n "$namespace" get pods -l "$selector" -o name)
+[[ -z "$pods" ]]
 phase=backup
 # No restore is performed. Archive checks run only against the backup PVC.
 oc -n "$namespace" exec "$backup" -c backup-storage -- \

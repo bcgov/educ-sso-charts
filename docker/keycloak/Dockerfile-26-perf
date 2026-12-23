@@ -1,17 +1,30 @@
+ARG KEYCLOAK_IMAGE
 FROM maven:3.9.16-eclipse-temurin-21 AS extensions-builder
+
+ARG KEYCLOAK_VERSION
 
 COPY ./extensions-26 /tmp/
 WORKDIR /tmp/
-RUN mvn -B clean package --file pom.xml
+RUN --mount=type=cache,target=/root/.m2/repository \
+    test -n "${KEYCLOAK_VERSION}" \
+    && mvn -B -ntp clean package --file pom.xml -Dkeycloak.version="${KEYCLOAK_VERSION}" \
+    && ! jar tf services/target/bcgov-services-1.0.0.jar | grep -q '^io/netty/'
 
 FROM registry.redhat.io/ubi9/ubi AS deps-builder
+
+ARG BENCHMARK_VERSION
 
 RUN dnf install -y wget \
     && dnf clean all
 
-RUN wget https://github.com/keycloak/keycloak-benchmark/releases/download/26.6.0-SNAPSHOT/keycloak-benchmark-dataset-26.6.0-SNAPSHOT.jar
+RUN test -n "${BENCHMARK_VERSION}" \
+    && wget -O /tmp/keycloak-benchmark-dataset.jar \
+    "https://github.com/keycloak/keycloak-benchmark/releases/download/${BENCHMARK_VERSION}/keycloak-benchmark-dataset-${BENCHMARK_VERSION}.jar"
 
-FROM registry.redhat.io/rhbk/keycloak-rhel9:26.6-26 AS builder
+FROM ${KEYCLOAK_IMAGE} AS builder
+
+ARG KEYCLOAK_VERSION
+LABEL bcgov.keycloak.version="${KEYCLOAK_VERSION}"
 
 # Enable health and metrics support
 ENV KC_HEALTH_ENABLED=true
@@ -20,7 +33,7 @@ ENV KC_METRICS_ENABLED=true
 # Configure a database vendor
 ENV KC_DB=postgres
 
-COPY --from=deps-builder /keycloak-benchmark-dataset-26.4.0-SNAPSHOT.jar /opt/keycloak/providers/
+COPY --from=deps-builder /tmp/keycloak-benchmark-dataset.jar /opt/keycloak/providers/
 
 COPY --from=extensions-builder /tmp/services/target/bcgov-services-1.0.0.jar /opt/keycloak/providers/
 

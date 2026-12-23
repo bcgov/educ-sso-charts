@@ -24,6 +24,7 @@ for file in "$KEYCLOAK_CANDIDATE" "$KEYCLOAK_LIVE"; do
   [[ "$count" == 1 ]]
 done
 
+# Explicit nulls remove live-only handlers/valueFrom during Helm three-way merge.
 yq '
   load(strenv(KEYCLOAK_CANDIDATE)) as $desired |
   ($desired.spec.template.spec.containers[] | select(.name == "sso-keycloak")) as $container |
@@ -36,12 +37,13 @@ yq '
     .spec.template.metadata.labels."app.kubernetes.io/version" = $desired.spec.template.metadata.labels."app.kubernetes.io/version" |
     (.spec.template.spec.containers[] | select(.name == "sso-keycloak")) |= (
       .image = $container.image |
-      .livenessProbe = $container.livenessProbe |
-      .readinessProbe = $container.readinessProbe |
+      .livenessProbe = ({"exec": null, "tcpSocket": null, "grpc": null, "httpGet": null} * $container.livenessProbe) |
+      .readinessProbe = ({"exec": null, "tcpSocket": null, "grpc": null, "httpGet": null} * $container.readinessProbe) |
       .env = (
         ((.env // []) | map(select(.name | test("^KC_(HOSTNAME|HTTP_MANAGEMENT_(RELATIVE_PATH|SCHEME|PORT))$") | not))) +
         (($container.env // []) | map(select(.name | test("^KC_(HOSTNAME|HTTP_MANAGEMENT_(RELATIVE_PATH|SCHEME|PORT))$"))))
-      )
+      ) |
+      (.env[] | select(.name | test("^KC_(HOSTNAME|HTTP_MANAGEMENT_(RELATIVE_PATH|SCHEME|PORT))$"))).valueFrom = null
     )
   ),
   select(.kind != "Deployment" or .metadata.name != strenv(KEYCLOAK_DEPLOYMENT))

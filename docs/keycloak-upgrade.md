@@ -266,11 +266,27 @@ Use Helm 3.18.6 and yq 4.45.4 from `.tool-versions`.
 
 ```sh
 bash tests/test-helm-keycloak-upgrade.sh
+bash tests/test-helm-upgrade-shutdown.sh
+bash tests/test-helm-image-summary.sh
 helm lint charts/keycloak -f charts/keycloak/values-upgrade.yaml \
   --set-string image.reference=ghcr.io/bcgov/soam@sha256:<tested-digest> \
   --set keycloak.version=26.6.10.redhat-00001
-bash -n scripts/*.sh
+for script in scripts/*.sh tests/test-helm-*.sh; do
+  bash -n "$script"
+done
 ```
+
+The renderer tests require explicit deletion of inactive probe handlers and old
+hostname `valueFrom` fields, so Helm's three-way merge cannot retain conflicting
+live settings. The shutdown tests inject pod-list API failures and verify that
+the script stops before backup or migration. Both tests run offline.
+
+The optional `Dockerfile-26-perf` also requires `KEYCLOAK_IMAGE` and
+`KEYCLOAK_VERSION` build arguments from the base-image verification step. Its
+additional `BENCHMARK_VERSION` argument selects a compatible Keycloak benchmark
+release containing `keycloak-benchmark-dataset-<version>.jar`. This performance
+image is separate from the standard image publishing action; validate the chosen
+benchmark release before using it.
 
 With the target OpenShift login already selected, the local equivalent of the
 deployment action is:

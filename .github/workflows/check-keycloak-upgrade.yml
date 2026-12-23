@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - 'scripts/*keycloak*'
-      - 'tests/test-helm-keycloak-upgrade.sh'
+      - 'tests/test-helm-*.sh'
       - 'charts/**'
       - '.github/workflows/*keycloak*'
   workflow_dispatch:
@@ -26,9 +26,15 @@ jobs:
           chmod +x "$RUNNER_TEMP/yq"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Check Bash syntax
-        run: bash -n scripts/*.sh
+        run: |
+          for script in scripts/*.sh tests/test-helm-*.sh; do
+            bash -n "$script"
+          done
       - name: Check Helm rendering and database preservation
-        run: bash tests/test-helm-keycloak-upgrade.sh
+        run: |
+          bash tests/test-helm-keycloak-upgrade.sh
+          bash tests/test-helm-upgrade-shutdown.sh
+          bash tests/test-helm-image-summary.sh
       - name: Lint chart
         run: |
           helm lint charts/keycloak -f charts/keycloak/values-upgrade.yaml \

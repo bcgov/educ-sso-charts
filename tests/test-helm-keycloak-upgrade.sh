@@ -18,7 +18,10 @@ yq '
   (select(.kind == "StatefulSet").spec.replicas) = 5 |
   (select(.kind == "StatefulSet").spec.template.spec.containers[0].image) = "preserve-this-patroni-image" |
   (select(.kind == "Deployment").spec.template.spec.containers[0].env) +=
-    [{"name":"MANUAL_SOAM_SETTING","value":"retain-this-setting"}] |
+    [{"name":"MANUAL_SOAM_SETTING","value":"retain-this-setting"},
+     {"name":"MANUAL_SECRET","valueFrom":{"secretKeyRef":{"name":"existing-secret","key":"password"}}}] |
+  (select(.kind == "Deployment").spec.template.spec.containers[0].env[] | select(.name == "KC_HOSTNAME")) =
+    {"name":"KC_HOSTNAME","valueFrom":{"configMapKeyRef":{"name":"old-hostname","key":"url"}}} |
   (select(.kind == "Deployment").spec.template.spec.containers[0].livenessProbe) =
     {"exec":{"command":["old-probe"]},"initialDelaySeconds":240} |
   .metadata.resourceVersion = "123" |
@@ -55,10 +58,13 @@ yq -o=json 'select(.kind=="Deployment")' "$work/upgraded.yaml" |
     (.spec.template.spec.containers[0] |
       .image==$image and
       .livenessProbe.httpGet=={"path":"/health/live","port":9000,"scheme":"HTTP"} and
-      .livenessProbe.exec==null and
+      ([.livenessProbe,.readinessProbe] | all(.[];
+        has("exec") and .exec==null and has("tcpSocket") and .tcpSocket==null and has("grpc") and .grpc==null)) and
       .readinessProbe.httpGet.port==9000 and
       any(.env[]; .name=="MANUAL_SOAM_SETTING" and .value=="retain-this-setting") and
-      any(.env[]; .name=="KC_HOSTNAME" and .value=="https://soam-upgrade-test.example/auth"))
+      any(.env[]; .name=="MANUAL_SECRET" and .valueFrom.secretKeyRef.name=="existing-secret") and
+      any(.env[]; .name=="KC_HOSTNAME" and .value=="https://soam-upgrade-test.example/auth" and
+        has("valueFrom") and .valueFrom==null))
   ' >/dev/null
 
 # Everything outside the explicitly chart-controlled upgrade fields is identical.
