@@ -12,6 +12,7 @@ delete existing resources.
 
 ```sh
 helm dependency build --skip-refresh charts/keycloak
+oc -n 9daef1-dev apply -f environments/9daef1-dev/keycloak-egress.yaml
 helm install sso-keycloak charts/keycloak \
   --namespace 9daef1-dev --values environments/9daef1-dev/keycloak.yaml \
   --timeout 12m
@@ -66,3 +67,32 @@ fresh `master` realm was present. The initial database backup was 56 KiB for a
 Gzip integrity and the PostgreSQL dump-completion marker passed. No database
 restore or realm import was performed. A real Helm post-renderer update retained
 the Patroni StatefulSet specification and all six PVC identities unchanged.
+
+## Isolation after a Dev database import
+
+The current staging copy retains the imported clients for a future end-to-end
+rehearsal, but disables all 92 application clients and all eight external identity
+providers. The 27 built-in administration/account clients remain enabled. Realm
+frontend URLs and references to the Dev Keycloak host are changed to staging.
+SMTP is unconfigured, copied offline sessions and registered client nodes are
+cleared, and the imported default identity-provider redirect is removed.
+
+`isolate-import.sql` records those database changes. Run it only through the
+namespace-local backup container while all staging Keycloak servers are stopped;
+do not apply it to Dev. The original imported backup is retained separately.
+
+`keycloak-egress.yaml` permits Keycloak outbound traffic only to pods in
+`9daef1-dev` and OpenShift DNS. It blocks external integrations, including Dev.
+The staging values replace the API-dependent init container with a PostgreSQL
+readiness check and explicitly disable the extension's SOAM/token endpoints.
+Existing router ingress remains available for administration.
+
+After import, local `staging-admin` access was re-established using the existing
+namespace Secret. The temporary recovery account was removed. An authenticated
+admin check verified all four realms; connection tests verified that the Dev
+Route and an external HTTPS address were blocked without sending HTTP requests.
+
+This isolation supports deployment/database-upgrade rehearsal. To validate Dev
+APIs against staging later, explicitly enable the selected clients and configure
+approved identity-provider, SOAM and application endpoints, then revise egress
+permissions. The current isolation does not exercise those end-to-end flows.
