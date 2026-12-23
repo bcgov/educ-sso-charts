@@ -13,6 +13,22 @@ common=(sso-keycloak "$root/charts/keycloak" --namespace upgrade-test --no-hooks
   --set keycloak.version=26.6.10.redhat-00001
   --set keycloak.hostname=https://soam-upgrade-test.example/auth)
 helm template "${common[@]}" --set replicaCount=3 > "$work/old.yaml"
+# Custom lists replace Helm defaults: management settings must survive independently.
+cat > "$work/custom-env.yaml" <<'YAML'
+extraEnvs:
+  - name: CUSTOM_SOAM_SETTING
+    value: retain-custom
+  - name: KC_HTTP_MANAGEMENT_PORT
+    value: "8443"
+YAML
+helm template "${common[@]}" -f "$work/custom-env.yaml" > "$work/custom.yaml"
+yq -o=json 'select(.kind=="Deployment") | .spec.template.spec.containers[0]' "$work/custom.yaml" |
+  jq -e '
+    .livenessProbe.httpGet.port==9000 and .readinessProbe.httpGet.port==9000 and
+    ([.env[]|select(.name=="KC_HTTP_MANAGEMENT_RELATIVE_PATH")]|length==1 and .[0].value=="/") and
+    ([.env[]|select(.name=="KC_HTTP_MANAGEMENT_SCHEME")]|length==1 and .[0].value=="http") and
+    ([.env[]|select(.name=="KC_HTTP_MANAGEMENT_PORT")]|length==1 and .[0].value=="9000") and
+    any(.env[];.name=="CUSTOM_SOAM_SETTING" and .value=="retain-custom")' >/dev/null
 # Simulate live changes that would otherwise be lost by rendering stale release values.
 yq '
   (select(.kind == "StatefulSet").spec.replicas) = 5 |

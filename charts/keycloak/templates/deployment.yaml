@@ -195,9 +195,18 @@ spec:
               value: {{ . | trimSuffix "/" | quote }}
           {{- end }}
           {{- end }}
-          {{ with .Values.extraEnvs }}
-            {{- toYaml . | nindent 12 }}
-          {{ end }}
+            # These settings must stay aligned with the management health probes.
+            - name: KC_HTTP_MANAGEMENT_RELATIVE_PATH
+              value: /
+            - name: KC_HTTP_MANAGEMENT_SCHEME
+              value: http
+            - name: KC_HTTP_MANAGEMENT_PORT
+              value: "9000"
+          {{- range .Values.extraEnvs }}
+          {{- if not (has .name (list "KC_HTTP_MANAGEMENT_RELATIVE_PATH" "KC_HTTP_MANAGEMENT_SCHEME" "KC_HTTP_MANAGEMENT_PORT")) }}
+            {{- toYaml (list .) | nindent 12 }}
+          {{- end }}
+          {{- end }}
           volumeMounts:
             {{- if .Values.tls.enabled }}
             - mountPath: /etc/x509/https

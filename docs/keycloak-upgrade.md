@@ -287,6 +287,11 @@ hostname `valueFrom` fields, so Helm's three-way merge cannot retain conflicting
 live settings. The shutdown tests inject pod-list API failures and verify that
 the script stops before backup or migration. Both tests run offline.
 
+The chart always renders management path `/`, scheme `http` and port `9000` to
+match its probes. Custom `extraEnvs` lists retain their SOAM settings; entries for
+these three chart-owned management variables are ignored to avoid duplicate or
+conflicting settings, including when reusing older release values.
+
 The optional `Dockerfile-26-perf` also requires `KEYCLOAK_IMAGE` and
 `KEYCLOAK_VERSION` build arguments from the base-image verification step. Its
 additional `BENCHMARK_VERSION` argument selects a compatible Keycloak benchmark

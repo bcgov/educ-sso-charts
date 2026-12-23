@@ -12,13 +12,8 @@ keycloak:
   version: ""
   hostname: ""
 
-extraEnvs:
-  - name: KC_HTTP_MANAGEMENT_RELATIVE_PATH
-    value: /
-  - name: KC_HTTP_MANAGEMENT_SCHEME
-    value: http
-  - name: KC_HTTP_MANAGEMENT_PORT
-    value: "9000"
+# Management interface settings are rendered by the chart to match its probes.
+extraEnvs: []
 
 project: sso-keycloak
 nameOverride: sso-keycloak
