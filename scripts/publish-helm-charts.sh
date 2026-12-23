@@ -33,6 +33,34 @@ owner=${GITHUB_REPOSITORY%%/*}
 repo=${GITHUB_REPOSITORY#*/}
 cr upload --owner "$owner" --git-repo "$repo" --commit "$(git rev-parse HEAD)" \
   --package-path "$work/packages" --skip-existing
-# Read release assets and merge the existing index, retaining historical charts.
-cr index --owner "$owner" --git-repo "$repo" --package-path "$work/packages" \
-  --index-path "$work/index.yaml" --push
+# Old chart-releaser versions hash local packages even when upload was skipped.
+# Index the actual published assets, including releases from before this workflow.
+export GH_TOKEN="$CR_TOKEN"
+gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+  --jq '.[] | select(.draft == false) | select(any(.assets[]; .name | endswith(".tgz"))) | .tag_name' \
+  > "$work/releases"
+git show origin/gh-pages:index.yaml > "$work/index.yaml"
+count=0
+while IFS= read -r tag; do
+  count=$((count + 1))
+  directory="$work/release-$count"
+  mkdir "$directory"
+  gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.tgz' --dir "$directory" -- "$tag"
+  helm repo index "$directory" \
+    --url "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag" \
+    --merge "$work/index.yaml"
+  mv "$directory/index.yaml" "$work/index.yaml"
+done < "$work/releases"
+[[ "$count" -gt 0 ]]
+
+# Preserve other Pages files and publish the repaired index in one atomic commit.
+export GIT_INDEX_FILE="$work/git-index"
+git read-tree origin/gh-pages
+blob=$(git hash-object -w "$work/index.yaml")
+git update-index --add --cacheinfo "100644,$blob,index.yaml"
+tree=$(git write-tree)
+parent=$(git rev-parse origin/gh-pages)
+if [[ "$tree" != $(git rev-parse 'origin/gh-pages^{tree}') ]]; then
+  commit=$(git commit-tree "$tree" -p "$parent" -m 'chore: update Helm repository index')
+  git push origin "$commit:refs/heads/gh-pages"
+fi
