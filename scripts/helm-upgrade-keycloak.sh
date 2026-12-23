@@ -8,6 +8,43 @@ version=${3:?Exact Keycloak version reported by the image required}
 url=${4:-}
 release=${HELM_RELEASE:-sso-keycloak}
 export KEYCLOAK_DEPLOYMENT=${KEYCLOAK_DEPLOYMENT:-sso-keycloak}
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=${UPGRADE_DIRECTORY:-$(mktemp -d)}
+mkdir -p "$work"
+export KEYCLOAK_LIVE="$work/live.yaml"
+phase=preflight
+operation='validate inputs and Helm version'
+failure_log=
+jq -n --arg namespace "$namespace" --arg release "$release" \
+  '{namespace:$namespace,release:$release,status:"started",phase:"preflight"}' > "$work/record.json"
+on_exit() {
+  result=$?
+  if [[ "$result" != 0 ]]; then
+    # Only fixed categories are published: raw logs/manifests may contain secrets.
+    category='command or validation failed'
+    if [[ -n "$failure_log" && -f "$failure_log" ]]; then
+      if grep -Eqi 'timed out|timeout|deadline exceeded' "$failure_log"; then category='timeout'
+      elif grep -Eqi 'forbidden|unauthorized' "$failure_log"; then category='authorization denied'
+      elif grep -Eqi 'not found|notfound' "$failure_log"; then category='resource not found'
+      elif grep -Eqi 'post.render' "$failure_log"; then category='post-renderer failed'
+      elif grep -Eqi 'invalid|validation' "$failure_log"; then category='validation failed'
+      fi
+    fi
+    echo "Upgrade stopped: phase=$phase; operation=$operation; exit=$result; category=$category. Inspect the release before retrying." >&2
+    jq --arg phase "$phase" --arg operation "$operation" --arg category "$category" --argjson code "$result" \
+      '.status="failed" | .phase=$phase | .failure={operation:$operation,exit_code:$code,category:$category}' \
+      "$work/record.json" > "$work/record.tmp"
+    mv "$work/record.tmp" "$work/record.json"
+  fi
+}
+trap on_exit EXIT
+run_logged() {
+  operation=$1
+  failure_log="$work/$2"
+  shift 2
+  "$@" > "$failure_log" 2>&1
+  failure_log=
+}
 [[ "$namespace" =~ ^[a-z0-9][a-z0-9-]*$ ]]
 [[ "$image" =~ ^ghcr\.io/bcgov/soam@sha256:[a-f0-9]{64}$ ]]
 [[ "$version" =~ ^26\.[0-9]+\.[0-9]+(\.redhat-[0-9]+)?$ ]]
@@ -21,23 +58,8 @@ url=${url%/}
 url=${url:-$canonical}
 [[ "$url" == "$canonical" && "$url" =~ ^https://[a-z0-9.-]+/auth$ ]]
 [[ $(helm version --template '{{.Version}}') == v3.* ]]
-root=$(cd "$(dirname "$0")/.." && pwd)
-work=${UPGRADE_DIRECTORY:-$(mktemp -d)}
-mkdir -p "$work"
-export KEYCLOAK_LIVE="$work/live.yaml"
-phase=preflight
-on_exit() {
-  result=$?
-  if [[ "$result" != 0 ]]; then
-    echo "Upgrade stopped during $phase; inspect the release before retrying." >&2
-    if [[ -f "$work/record.json" ]]; then
-      jq --arg phase "$phase" '.status="failed" | .phase=$phase' "$work/record.json" > "$work/record.tmp"
-      mv "$work/record.tmp" "$work/record.json"
-    fi
-  fi
-}
-trap on_exit EXIT
 backup=deployment/backup-sso-keycloak-backup-storage
+operation='read and validate existing release'
 helm get manifest "$release" -n "$namespace" > "$work/release.yaml"
 previous_revision=$(helm history "$release" -n "$namespace" -o json | jq -er 'last.revision | tonumber')
 # A release with no Deployment cannot safely be upgraded using this procedure.
@@ -75,13 +97,14 @@ args=("$release" "$chart" -n "$namespace" --reuse-values --no-hooks
   --post-renderer "$root/scripts/helm-preserve-keycloak-resources.sh"
   --timeout 15m)
 # Validate rendering and release ownership before the maintenance window.
-helm upgrade "${args[@]}" --set replicaCount=1 --dry-run=server > "$work/preview.log" 2>&1
+run_logged 'Helm server dry-run' preview.log helm upgrade "${args[@]}" --set replicaCount=1 --dry-run=server
 jq -n --arg namespace "$namespace" --arg release "$release" --arg old "$old_image" \
   --arg new "$image" --arg version "$version" --argjson replicas "$replicas" \
   --argjson revision "$previous_revision" \
   '{namespace:$namespace,release:$release,previous_image:$old,new_image:$new,
     previous_helm_revision:$revision,keycloak_version:$version,replicas:$replicas,status:"started"}' > "$work/record.json"
 phase=stop
+operation='stop Keycloak and confirm all pods deleted'
 echo "Stopping $namespace/$KEYCLOAK_DEPLOYMENT (original replicas: $replicas)"
 oc -n "$namespace" scale "deployment/$KEYCLOAK_DEPLOYMENT" --current-replicas="$replicas" --replicas=0
 selector=$(oc -n "$namespace" get deploy "$KEYCLOAK_DEPLOYMENT" -o json |
@@ -93,15 +116,21 @@ fi
 pods=$(oc -n "$namespace" get pods -l "$selector" -o name)
 [[ -z "$pods" ]]
 phase=backup
+operation='list existing backup archives'
 # No restore is performed. Archive checks run only against the backup PVC.
-oc -n "$namespace" exec "$backup" -c backup-storage -- \
-  find /backups/daily -type f -name 'sso-patroni-ssokeycloak_*.sql.gz' | LC_ALL=C sort > "$work/before"
-oc -n "$namespace" exec "$backup" -c backup-storage -- sh -ec \
-  'if pgrep -x pg_dump >/dev/null; then exit 1; fi; exec /backup.sh -1' > "$work/backup.log" 2>&1
-oc -n "$namespace" exec "$backup" -c backup-storage -- \
-  find /backups/daily -type f -name 'sso-patroni-ssokeycloak_*.sql.gz' | LC_ALL=C sort > "$work/after"
+list_archives() {
+  oc -n "$namespace" exec "$backup" -c backup-storage -- \
+    find /backups -type f -name 'sso-patroni-ssokeycloak_*.sql.gz' \
+      '(' -path '/backups/daily/*' -o -path '/backups/weekly/*' -o -path '/backups/monthly/*' ')'
+}
+list_archives | LC_ALL=C sort > "$work/before"
+run_logged 'create database backup' backup.log \
+  oc -n "$namespace" exec "$backup" -c backup-storage -- sh -ec \
+  'if pgrep -x pg_dump >/dev/null; then exit 1; fi; exec /backup.sh -1'
+operation='locate and validate new backup archive'
+list_archives | LC_ALL=C sort > "$work/after"
 dump=$(LC_ALL=C comm -13 "$work/before" "$work/after")
-[[ "$dump" =~ ^/backups/daily/[0-9-]+/sso-patroni-ssokeycloak_[0-9_-]+\.sql\.gz$ ]]
+[[ "$dump" =~ ^/backups/(daily|weekly|monthly)/[0-9-]+/sso-patroni-ssokeycloak_[0-9_-]+\.sql\.gz$ ]]
 oc -n "$namespace" exec "$backup" -c backup-storage -- gzip -t "$dump"
 oc -n "$namespace" exec "$backup" -c backup-storage -- sh -ec \
   'gzip -cd "$1" | tail -n 15 | grep -q "^-- PostgreSQL database dump complete"' sh "$dump"
@@ -110,13 +139,17 @@ mv "$work/record.tmp" "$work/record.json"
 echo "Rollback backup: $dump"
 
 phase=migration
+operation='capture live resources before migration'
 capture_live
-helm upgrade "${args[@]}" --set replicaCount=1 --wait > "$work/helm-first.log" 2>&1
+run_logged 'Helm upgrade to one replica' helm-first.log helm upgrade "${args[@]}" --set replicaCount=1 --wait
+operation='verify migrated server OIDC discovery'
 curl -fsS --max-time 20 "$url/realms/master/.well-known/openid-configuration" |
   jq -e --arg issuer "$url/realms/master" '.issuer == $issuer' >/dev/null
 phase=replicas
+operation='capture live resources before replica restoration'
 capture_live
-helm upgrade "${args[@]}" --set replicaCount="$replicas" --wait > "$work/helm-final.log" 2>&1
+run_logged 'Helm restore replica count' helm-final.log helm upgrade "${args[@]}" --set replicaCount="$replicas" --wait
+operation='verify restored replicas OIDC discovery'
 curl -fsS --max-time 20 "$url/realms/master/.well-known/openid-configuration" |
   jq -e --arg issuer "$url/realms/master" '.issuer == $issuer' >/dev/null
 jq '.status="complete"' "$work/record.json" > "$work/record.tmp"

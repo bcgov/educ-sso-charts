@@ -59,6 +59,12 @@ Database archive checks do not perform a restore. The archive stays on the
 namespace's backup PVC. Download `record.json` from the workflow artifacts for
 the old/new image, original replica count, backup path and result.
 The record also includes the Helm revision present before this workflow started.
+Archive detection supports daily, weekly and monthly retention folders. On failure,
+the record includes the phase, operation, exit code and a fixed error category,
+including failures during the Helm dry run before downtime. The same safe
+diagnostic appears in the workflow log. Raw Helm/backup logs and resource
+snapshots stay private to the local working directory and are not uploaded;
+they can contain credentials. Runner-local raw files disappear after the job.
 
 Test first-time and returning brokered logins, SOAM and tenant claims, refresh,
 logout and consuming applications before promoting the same digest to the next
