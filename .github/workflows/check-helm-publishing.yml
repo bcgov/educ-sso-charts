@@ -1,0 +1,32 @@
+name: Check Helm publishing
+
+on:
+  pull_request:
+    paths:
+      - scripts/publish-helm-charts.sh
+      - tests/test-helm-publishing.sh
+      - .github/workflows/publish-helm-chart.yml
+      - .github/workflows/check-helm-publishing.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.18.6
+      - name: Install yq
+        run: |
+          curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.45.4/yq_linux_amd64 -o "$RUNNER_TEMP/yq"
+          chmod +x "$RUNNER_TEMP/yq"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Check publishing recovery offline
+        run: |
+          bash -n scripts/publish-helm-charts.sh
+          bash -n tests/test-helm-publishing.sh
+          bash tests/test-helm-publishing.sh

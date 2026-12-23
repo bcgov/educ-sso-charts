@@ -6,8 +6,13 @@ on:
       - main
     paths:
       - "charts/**/Chart.yaml"
+      - "scripts/publish-helm-charts.sh"
       - ".github/workflows/publish-helm-chart.yml"
   workflow_dispatch:
+
+concurrency:
+  group: helm-chart-publishing
+  cancel-in-progress: false
 
 jobs:
   build-and-push-helm:
@@ -29,32 +34,13 @@ jobs:
         with:
           version: v3.18.6
 
-      - name: Add Helm Dependencies
-        run: |
-          helm dependency build --skip-refresh charts/keycloak
-
-      - name: Run chart-releaser
+      - name: Install chart-releaser
         uses: helm/chart-releaser-action@v1.4.0
         with:
-          charts_dir: charts
+          install_only: true
         env:
-          CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
-      ## Curent deployment process no longer needs a dependency free keycloak helm chart
-      # - name: Remove dependencies of Keycloak Helm chart
-      #   uses: mikefarah/yq@master
-      #   with:
-      #     cmd: yq -i 'del(.dependencies) | .version = .version + "-nodep"' ./charts/keycloak/Chart.yaml
-
-      # - name: Remove requirements of Keycloak Helm chart
-      #   run: |
-      #     rm -rf charts || true
-      #     rm requirements.lock || true
-      #   working-directory: ./charts/keycloak
-
-      # - name: Run chart-releaser
-      #   uses: helm/chart-releaser-action@v1.4.0
-      #   with:
-      #     charts_dir: charts
-      #   env:
-      #     CR_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
-      #     CR_SKIP_EXISTING: true
+          CR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish charts and rebuild index
+        run: bash scripts/publish-helm-charts.sh
+        env:
+          CR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
