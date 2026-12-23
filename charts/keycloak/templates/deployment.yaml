@@ -203,7 +203,7 @@ spec:
             - name: KC_HTTP_MANAGEMENT_PORT
               value: "9000"
           {{- range .Values.extraEnvs }}
-          {{- if not (has .name (list "KC_HTTP_MANAGEMENT_RELATIVE_PATH" "KC_HTTP_MANAGEMENT_SCHEME" "KC_HTTP_MANAGEMENT_PORT")) }}
+          {{- if and (not (has .name (list "KC_HTTP_MANAGEMENT_RELATIVE_PATH" "KC_HTTP_MANAGEMENT_SCHEME" "KC_HTTP_MANAGEMENT_PORT"))) (not (and $.Values.keycloak.hostname (eq .name "KC_HOSTNAME"))) }}
             {{- toYaml (list .) | nindent 12 }}
           {{- end }}
           {{- end }}

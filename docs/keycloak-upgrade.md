@@ -291,6 +291,9 @@ The chart always renders management path `/`, scheme `http` and port `9000` to
 match its probes. Custom `extraEnvs` lists retain their SOAM settings; entries for
 these three chart-owned management variables are ignored to avoid duplicate or
 conflicting settings, including when reusing older release values.
+When `keycloak.hostname` is supplied, it also takes precedence over any older
+`KC_HOSTNAME` entry in `extraEnvs`. When it is unset, the chart retains that
+extra-env entry, including a `valueFrom` source.
 
 The optional `Dockerfile-26-perf` also requires `KEYCLOAK_IMAGE` and
 `KEYCLOAK_VERSION` build arguments from the base-image verification step. Its

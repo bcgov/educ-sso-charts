@@ -20,6 +20,8 @@ extraEnvs:
     value: retain-custom
   - name: KC_HTTP_MANAGEMENT_PORT
     value: "8443"
+  - name: KC_HOSTNAME
+    value: https://stale-host.example/auth
 YAML
 helm template "${common[@]}" -f "$work/custom-env.yaml" > "$work/custom.yaml"
 yq -o=json 'select(.kind=="Deployment") | .spec.template.spec.containers[0]' "$work/custom.yaml" |
@@ -28,7 +30,27 @@ yq -o=json 'select(.kind=="Deployment") | .spec.template.spec.containers[0]' "$w
     ([.env[]|select(.name=="KC_HTTP_MANAGEMENT_RELATIVE_PATH")]|length==1 and .[0].value=="/") and
     ([.env[]|select(.name=="KC_HTTP_MANAGEMENT_SCHEME")]|length==1 and .[0].value=="http") and
     ([.env[]|select(.name=="KC_HTTP_MANAGEMENT_PORT")]|length==1 and .[0].value=="9000") and
-    any(.env[];.name=="CUSTOM_SOAM_SETTING" and .value=="retain-custom")' >/dev/null
+    any(.env[];.name=="CUSTOM_SOAM_SETTING" and .value=="retain-custom") and
+    ([.env[]|select(.name=="KC_HOSTNAME")]|length==1 and .[0].value=="https://soam-upgrade-test.example/auth")' >/dev/null
+# Preserve literal/source fallbacks only when no explicit chart hostname is selected.
+for source in literal valueFrom; do
+  if [[ "$source" == valueFrom ]]; then
+    yq '(.extraEnvs[] | select(.name=="KC_HOSTNAME")) =
+      {"name":"KC_HOSTNAME","valueFrom":{"configMapKeyRef":{"name":"legacy-hostname","key":"url"}}}' \
+      "$work/custom-env.yaml" > "$work/source-env.yaml"
+  else
+    cp "$work/custom-env.yaml" "$work/source-env.yaml"
+  fi
+  helm template "${common[@]}" -f "$work/source-env.yaml" > "$work/hostname-selected.yaml"
+  yq -o=json 'select(.kind=="Deployment") | .spec.template.spec.containers[0].env' "$work/hostname-selected.yaml" |
+    jq -e '[.[]|select(.name=="KC_HOSTNAME")]|length==1 and
+      .[0].value=="https://soam-upgrade-test.example/auth" and (.[0]|has("valueFrom")|not)' >/dev/null
+  helm template "${common[@]}" -f "$work/source-env.yaml" --set-string keycloak.hostname= > "$work/hostname-fallback.yaml"
+  yq -o=json 'select(.kind=="Deployment") | .spec.template.spec.containers[0].env' "$work/hostname-fallback.yaml" |
+    jq -e --arg source "$source" '[.[]|select(.name=="KC_HOSTNAME")]|length==1 and
+      (if $source=="literal" then .[0].value=="https://stale-host.example/auth"
+       else .[0].valueFrom.configMapKeyRef.name=="legacy-hostname" end)' >/dev/null
+done
 # Simulate live changes that would otherwise be lost by rendering stale release values.
 yq '
   (select(.kind == "StatefulSet").spec.replicas) = 5 |
@@ -54,6 +76,11 @@ data:
   keep: this
 YAML
 export KEYCLOAK_LIVE="$work/live.yaml"
+helm template "${common[@]}" -f "$work/source-env.yaml" \
+  --post-renderer "$root/scripts/helm-preserve-keycloak-resources.sh" > "$work/hostname-upgrade.yaml"
+yq -o=json 'select(.kind=="Deployment") | .spec.template.spec.containers[0].env' "$work/hostname-upgrade.yaml" |
+  jq -e '[.[]|select(.name=="KC_HOSTNAME")]|length==1 and
+    .[0].value=="https://soam-upgrade-test.example/auth" and .[0].valueFrom==null' >/dev/null
 helm template "${common[@]}" --set replicaCount=1 --set-string "image.reference=$image" \
   --set keycloak.version=26.6.11.redhat-00001 \
   --post-renderer "$root/scripts/helm-preserve-keycloak-resources.sh" > "$work/upgraded.yaml"
