@@ -3,7 +3,7 @@ entries:
   patroni:
   - apiVersion: v1
     appVersion: 3.2-p1
-    created: "2026-12-23T22:17:07.937244802Z"
+    created: "2026-12-23T22:17:39.310655886Z"
     description: 'Highly available: HA PostgreSQL cluster.'
     digest: 63db5cfd43c45ecc4485990562f116c67a93cc25b743f39eefed982a28d82c68
     home: https://github.com/bcgov/sso-helm-charts/tree/main/charts/patroni
@@ -17,7 +17,7 @@ entries:
     version: 1.6.0
   - apiVersion: v1
     appVersion: 3.2-p1
-    created: "2026-12-23T22:17:05.463288252Z"
+    created: "2026-12-23T22:17:37.050949373Z"
     description: 'Highly available: HA PostgreSQL cluster.'
     digest: ee485adef786755ef7e63ecacb2b037bc790d11898106b924318163279712029
     home: https://github.com/bcgov/educ-sso-charts/tree/main/charts/patroni
@@ -32,7 +32,7 @@ entries:
   saml-playground:
   - apiVersion: v1
     appVersion: 1.0.0
-    created: "2026-12-23T22:17:07.336570544Z"
+    created: "2026-12-23T22:17:38.568600811Z"
     description: SAML Playground built using NodeJS
     digest: d8595dd75def3ec7b5cc9b87539e24af015de37d4dde25b7b6c06fbf9c4650dc
     name: saml-playground
@@ -42,7 +42,7 @@ entries:
   sso-keycloak:
   - apiVersion: v1
     appVersion: 24.0.5-build.1
-    created: "2026-12-23T22:17:06.759195729Z"
+    created: "2026-12-23T22:17:38.114348799Z"
     description: Open Source Identity and Access Management For Modern Applications
       and Services
     digest: 509ac297911e4ea05e8a1d7f75dad6572fae96db02f61974fbd75ea01af2f7c3
@@ -51,7 +51,7 @@ entries:
     - https://github.com/bcgov/educ-sso-charts/releases/download/sso-keycloak-1.16.0/sso-keycloak-1.16.0.tgz
     version: 1.16.0
   - apiVersion: v2
-    created: "2026-12-23T22:17:04.785033324Z"
+    created: "2026-12-23T22:17:36.46633901Z"
     dependencies:
     - name: patroni
       repository: file://../patroni
@@ -68,7 +68,7 @@ entries:
   sysdig:
   - apiVersion: v2
     appVersion: v1alpha1
-    created: "2026-12-23T22:17:06.153145726Z"
+    created: "2026-12-23T22:17:37.57113755Z"
     description: A Helm chart for Kubernetes to deploy Sysdig resources
     digest: f552390b68ec4ac0ec62004b0d83a4c69a9fb447a03dbebdef6e146273b0492a
     name: sysdig
@@ -76,4 +76,4 @@ entries:
     urls:
     - https://github.com/bcgov/educ-sso-charts/releases/download/sysdig-0.1.0/sysdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-23T22:17:07.936366855Z"
+generated: "2026-12-23T22:17:39.310052602Z"
