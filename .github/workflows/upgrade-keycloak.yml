@@ -1,0 +1,103 @@
+name: Helm upgrade Keycloak
+
+on:
+  workflow_dispatch:
+    inputs:
+      namespace:
+        description: Existing namespace and GitHub environment
+        required: true
+        default: 75e61b-dev
+      image:
+        description: Tested ghcr.io/bcgov/soam@sha256 digest from the build summary
+        required: true
+      url:
+        description: Canonical URL ending in /auth (required only for an alternate namespace)
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: keycloak-upgrade-${{ inputs.namespace }}
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.namespace }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read version from the tested image
+        id: candidate
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE" =~ ^ghcr\.io/bcgov/soam@sha256:[a-f0-9]{64}$ ]]
+          docker pull --platform linux/amd64 "$IMAGE"
+          version=$(docker run --rm --platform linux/amd64 "$IMAGE" --version | sed -n 's/^Keycloak //p')
+          [[ "$version" =~ ^26\.[0-9]+\.[0-9]+(\.redhat-[0-9]+)?$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.18.6
+      - uses: redhat-actions/openshift-tools-installer@v1
+        with:
+          oc: '4.18'
+      - name: Install yq
+        run: |
+          curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.45.4/yq_linux_amd64 -o "$RUNNER_TEMP/yq"
+          chmod +x "$RUNNER_TEMP/yq"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Log in to OpenShift
+        env:
+          OPENSHIFT_SERVER: ${{ secrets.OPENSHIFT_SERVER }}
+          OPENSHIFT_TOKEN: ${{ secrets.OPENSHIFT_TOKEN }}
+          KUBECONFIG: ${{ runner.temp }}/keycloak-kubeconfig
+        run: |
+          set -euo pipefail
+          test -n "$OPENSHIFT_SERVER" && test -n "$OPENSHIFT_TOKEN"
+          echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
+          oc login "$OPENSHIFT_SERVER" --token="$OPENSHIFT_TOKEN"
+      - name: Back up and Helm upgrade existing release
+        env:
+          NAMESPACE: ${{ inputs.namespace }}
+          IMAGE: ${{ inputs.image }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          URL: ${{ inputs.url }}
+          UPGRADE_DIRECTORY: ${{ runner.temp }}/keycloak-upgrade
+        run: bash scripts/helm-upgrade-keycloak.sh "$NAMESPACE" "$IMAGE" "$VERSION" "$URL"
+      - name: Save upgrade record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keycloak-upgrade-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/keycloak-upgrade/record.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Summarize upgrade
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/keycloak-upgrade/record.json"; then
+            {
+              echo '## Helm upgrade record'
+              echo '~~~json'
+              cat "$RUNNER_TEMP/keycloak-upgrade/record.json"
+              echo '~~~'
+              echo 'Database archives remain on the backup PVC. Schema rollback requires an explicit database restore.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Remove runner credentials
+        if: always()
+        run: |
+          if test -n "${KUBECONFIG:-}" && test -f "$KUBECONFIG"; then
+            oc logout >/dev/null 2>&1 || true
+            rm -f "$KUBECONFIG"
+          fi

@@ -1,11 +1,10 @@
-apiVersion: v1
+apiVersion: v2
 name: sso-keycloak
-version: 0.0.1
-appVersion: 24.0.5-build.1
+version: 0.0.2
 description: Open Source Identity and Access Management For Modern Applications and Services
 dependencies:
   - name: patroni
     version: 0.0.1
-    repository: https://bcgov.github.io/EDUC-KEYCLOAK-CHARTS
+    repository: file://../patroni
     tags:
       - patroni-enabled

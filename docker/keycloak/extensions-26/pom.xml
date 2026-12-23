@@ -10,8 +10,15 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <keycloak.version>26.6.4</keycloak.version>
+        <!-- Supply -Dkeycloak.version from the selected Red Hat image. -->
     </properties>
+
+    <repositories>
+        <repository>
+            <id>redhat-ga</id>
+            <url>https://maven.repository.redhat.com/ga/</url>
+        </repository>
+    </repositories>
 
     <build>
         <pluginManagement>

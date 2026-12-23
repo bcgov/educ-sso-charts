@@ -60,9 +60,8 @@ Common labels
 */}}
 {{- define "sso-keycloak.commonlabels" -}}
 helm.sh/chart: {{ include "sso-keycloak.chart" . }}
-{{- if .Chart.AppVersion }}
-app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
-{{- end }}
+{{- $keycloak := .Values.keycloak | default dict }}
+app.kubernetes.io/version: {{ required "Set keycloak.version to the selected image's server/Maven version" $keycloak.version | quote }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
 app.kubernetes.io/part-of: {{ include "sso-keycloak.project" . }}
 {{- end }}

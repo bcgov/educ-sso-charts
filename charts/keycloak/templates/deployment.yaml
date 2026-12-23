@@ -1,4 +1,9 @@
 {{- $configDir := "/opt/eap/standalone/configuration" -}}
+{{- $image := .Values.image.reference -}}
+{{- if not $image -}}
+{{- $tag := required "Set image.reference or image.tag to the tested Keycloak image" .Values.image.tag -}}
+{{- $image = printf "%s:%s" .Values.image.repository $tag -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -49,7 +54,7 @@ spec:
       serviceAccountName: {{ include "sso-keycloak.serviceAccountName" . }}
       containers:
         - name: {{ .Chart.Name }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: {{ $image | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
@@ -76,10 +81,9 @@ spec:
               - timeout 60 /opt/eap/bin/livenessProbe.sh
           {{- else }}
             httpGet:
-              path: /auth/health/live
-              port: 8080
+              {{- .Values.livenessProbe.httpGet | default (dict "path" "/auth/health/live" "port" 8080) | toYaml | nindent 14 }}
           {{- end -}}
-          {{ (omit .Values.livenessProbe "enabled" "verification") | toYaml | nindent 12 }}
+          {{ (omit .Values.livenessProbe "enabled" "verification" "httpGet") | toYaml | nindent 12 }}
           {{- end }}
 
           {{- if .Values.readinessProbe.enabled }}
@@ -92,10 +96,9 @@ spec:
               - timeout 60 /opt/eap/bin/readinessProbe.sh
           {{- else }}
             httpGet:
-              path: /auth/health/ready
-              port: 8080
+              {{- .Values.readinessProbe.httpGet | default (dict "path" "/auth/health/ready" "port" 8080) | toYaml | nindent 14 }}
           {{- end -}}
-          {{ (omit .Values.readinessProbe "enabled" "verification") | toYaml | nindent 12 }}
+          {{ (omit .Values.readinessProbe "enabled" "verification" "httpGet") | toYaml | nindent 12 }}
           {{- end }}
           ports:
             - containerPort: 8778
@@ -186,6 +189,12 @@ spec:
               value: "true"
             - name: KC_HTTP_RELATIVE_PATH
               value: "/auth"
+          {{- with .Values.keycloak }}
+          {{- with .hostname }}
+            - name: KC_HOSTNAME
+              value: {{ . | trimSuffix "/" | quote }}
+          {{- end }}
+          {{- end }}
           {{ with .Values.extraEnvs }}
             {{- toYaml . | nindent 12 }}
           {{ end }}
