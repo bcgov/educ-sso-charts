@@ -1,13 +1,19 @@
+ARG KEYCLOAK_IMAGE
 FROM maven:3.9.16-eclipse-temurin-21 AS extensions-builder
+
+ARG KEYCLOAK_VERSION
 
 COPY ./extensions-26 /tmp/
 WORKDIR /tmp/
-RUN mvn -B clean package --file pom.xml
+RUN --mount=type=cache,target=/root/.m2/repository \
+    test -n "${KEYCLOAK_VERSION}" \
+    && mvn -B -ntp clean package --file pom.xml -Dkeycloak.version="${KEYCLOAK_VERSION}" \
+    && ! jar tf services/target/bcgov-services-1.0.0.jar | grep -q '^io/netty/'
 
-FROM registry.redhat.io/rhbk/keycloak-rhel9:26.6-28 AS builder
+FROM ${KEYCLOAK_IMAGE} AS builder
 
-# Update this when base image is updated
-ENV KEYCLOAK_VERSION=26.6.28
+ARG KEYCLOAK_VERSION
+LABEL bcgov.keycloak.version="${KEYCLOAK_VERSION}"
 
 # Enable health and metrics support
 ENV KC_HEALTH_ENABLED=true

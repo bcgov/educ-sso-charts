@@ -1,17 +1,28 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/bcgov/sso
-  tag:  24.0.6-build.2
+  # Full image reference from the build action, preferably pinned by digest.
+  reference: ""
+  repository: ghcr.io/bcgov/soam
+  tag: ""
   pullPolicy: Always
+
+# Set by the image build/promotion workflow. Red Hat image tags and Maven versions differ.
+keycloak:
+  version: ""
+  hostname: ""
+
+# Management interface settings are rendered by the chart to match its probes.
+extraEnvs: []
 
 project: sso-keycloak
 nameOverride: sso-keycloak
 fullnameOverride: sso-keycloak
 
 configuration:
-  enabled: true
-  version: "7.6"
+  # Legacy RH-SSO/WildFly XML only. Keycloak 26 uses the image's keycloak.conf.
+  enabled: false
+  version: ""
   data: |
     <?xml version='1.0' encoding='UTF-8'?>
     
@@ -866,7 +877,11 @@ rollingUpdate: {}
 
 livenessProbe:
   enabled: true
-  verification: script
+  verification: http
+  httpGet:
+    path: /health/live
+    port: 9000
+    scheme: HTTP
   initialDelaySeconds: 240
   periodSeconds: 20
   timeoutSeconds: 5
@@ -875,7 +890,11 @@ livenessProbe:
 
 readinessProbe:
   enabled: true
-  verification: script
+  verification: http
+  httpGet:
+    path: /health/ready
+    port: 9000
+    scheme: HTTP
   initialDelaySeconds: 180
   periodSeconds: 20
   timeoutSeconds: 5

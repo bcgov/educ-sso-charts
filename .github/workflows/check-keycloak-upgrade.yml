@@ -1,0 +1,42 @@
+name: Check Keycloak Helm upgrade
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/*keycloak*'
+      - 'tests/test-helm-*.sh'
+      - 'charts/**'
+      - '.github/workflows/*keycloak*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4.3.0
+        with:
+          version: v3.18.6
+      - name: Install yq
+        run: |
+          curl -fsSL https://github.com/mikefarah/yq/releases/download/v4.45.4/yq_linux_amd64 -o "$RUNNER_TEMP/yq"
+          chmod +x "$RUNNER_TEMP/yq"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Check Bash syntax
+        run: |
+          for script in scripts/*.sh tests/test-helm-*.sh; do
+            bash -n "$script"
+          done
+      - name: Check Helm rendering and database preservation
+        run: |
+          bash tests/test-helm-keycloak-upgrade.sh
+          bash tests/test-helm-upgrade-shutdown.sh
+          bash tests/test-helm-image-summary.sh
+      - name: Lint chart
+        run: |
+          helm lint charts/keycloak -f charts/keycloak/values-upgrade.yaml \
+            --set-string image.reference=ghcr.io/bcgov/soam@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            --set keycloak.version=26.6.10.redhat-00001

@@ -1,0 +1,16 @@
+# The upgrade workflow supplies image.reference, keycloak.version and keycloak.hostname.
+# These are chart defaults for Keycloak 26's management interface.
+livenessProbe:
+  enabled: true
+  verification: http
+  httpGet:
+    path: /health/live
+    port: 9000
+    scheme: HTTP
+readinessProbe:
+  enabled: true
+  verification: http
+  httpGet:
+    path: /health/ready
+    port: 9000
+    scheme: HTTP
