@@ -38,6 +38,22 @@ database hook must run before Keycloak can become ready.
 - Backup archives: `/backups`, with rolling daily/weekly/monthly retention.
 - Verification storage is separate from the database PVCs.
 
+Backups run daily at 01:00 and strict restore verification runs at 04:00 in the
+backup image's Pacific timezone. The verification command is
+`./backup.sh -s -v all`; it starts the backup container's local PostgreSQL server
+using the separate 10 GiB verification PVC. It does not restore into Patroni.
+SQL errors must fail verification: do not add `-I` to silence failures.
+
+Scheduled verification has not yet been validated in this staging deployment.
+The stock PostgreSQL verifier may lack Spilo-specific extensions such as
+`pg_stat_kcache`. A failed extension restore is a failed verification, requiring
+a compatible verification image/environment before recoverability can be claimed.
+Check the scheduled job's result; gzip/completion checks alone are insufficient.
+The successful Dev-to-staging restore proves the selected snapshot could be
+restored into PostgreSQL 15 with Spilo, not that every nightly archive has passed
+the stock local verifier. The new schedule takes effect when these backup values
+are deployed; repository review does not alter the running backup Deployment.
+
 To take a backup without restoring anything:
 
 ```sh
