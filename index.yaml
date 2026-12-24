@@ -3,7 +3,7 @@ entries:
   patroni:
   - apiVersion: v1
     appVersion: 3.2-p1
-    created: "2026-12-23T22:27:58.546788033Z"
+    created: "2026-12-24T15:54:49.22474117Z"
     description: 'Highly available: HA PostgreSQL cluster.'
     digest: 63db5cfd43c45ecc4485990562f116c67a93cc25b743f39eefed982a28d82c68
     home: https://github.com/bcgov/sso-helm-charts/tree/main/charts/patroni
@@ -17,7 +17,21 @@ entries:
     version: 1.6.0
   - apiVersion: v1
     appVersion: 3.2-p1
-    created: "2026-12-23T22:27:55.250965503Z"
+    created: "2026-12-24T15:54:45.845641257Z"
+    description: 'Highly available: HA PostgreSQL cluster.'
+    digest: 8dd88d1c71942bd228f31a0b82c4f15528df5499134bef81dd278a3dc07f47b3
+    home: https://github.com/bcgov/educ-sso-charts/tree/main/charts/patroni
+    name: patroni
+    sources:
+    - https://github.com/zalando/patroni
+    - https://github.com/zalando/spilo
+    - https://github.com/bcgov/spilo-chart
+    urls:
+    - https://github.com/bcgov/educ-sso-charts/releases/download/patroni-0.0.2/patroni-0.0.2.tgz
+    version: 0.0.2
+  - apiVersion: v1
+    appVersion: 3.2-p1
+    created: "2026-12-24T15:54:46.939737356Z"
     description: 'Highly available: HA PostgreSQL cluster.'
     digest: ee485adef786755ef7e63ecacb2b037bc790d11898106b924318163279712029
     home: https://github.com/bcgov/educ-sso-charts/tree/main/charts/patroni
@@ -32,7 +46,7 @@ entries:
   saml-playground:
   - apiVersion: v1
     appVersion: 1.0.0
-    created: "2026-12-23T22:27:58.031057049Z"
+    created: "2026-12-24T15:54:48.647778939Z"
     description: SAML Playground built using NodeJS
     digest: d8595dd75def3ec7b5cc9b87539e24af015de37d4dde25b7b6c06fbf9c4650dc
     name: saml-playground
@@ -42,7 +56,7 @@ entries:
   sso-keycloak:
   - apiVersion: v1
     appVersion: 24.0.5-build.1
-    created: "2026-12-23T22:27:56.34981467Z"
+    created: "2026-12-24T15:54:48.089016959Z"
     description: Open Source Identity and Access Management For Modern Applications
       and Services
     digest: 509ac297911e4ea05e8a1d7f75dad6572fae96db02f61974fbd75ea01af2f7c3
@@ -51,7 +65,22 @@ entries:
     - https://github.com/bcgov/educ-sso-charts/releases/download/sso-keycloak-1.16.0/sso-keycloak-1.16.0.tgz
     version: 1.16.0
   - apiVersion: v2
-    created: "2026-12-23T22:27:54.713981041Z"
+    created: "2026-12-24T15:54:45.296713763Z"
+    dependencies:
+    - name: patroni
+      repository: file://../patroni
+      tags:
+      - patroni-enabled
+      version: 0.0.2
+    description: Open Source Identity and Access Management For Modern Applications
+      and Services
+    digest: 49326e4cb21f420ce714cd4467adc30a759da954878ce717bf53d328bce6d2ad
+    name: sso-keycloak
+    urls:
+    - https://github.com/bcgov/educ-sso-charts/releases/download/sso-keycloak-0.0.3/sso-keycloak-0.0.3.tgz
+    version: 0.0.3
+  - apiVersion: v2
+    created: "2026-12-24T15:54:46.418296988Z"
     dependencies:
     - name: patroni
       repository: file://../patroni
@@ -68,7 +97,7 @@ entries:
   sysdig:
   - apiVersion: v2
     appVersion: v1alpha1
-    created: "2026-12-23T22:27:55.791081951Z"
+    created: "2026-12-24T15:54:47.500081842Z"
     description: A Helm chart for Kubernetes to deploy Sysdig resources
     digest: f552390b68ec4ac0ec62004b0d83a4c69a9fb447a03dbebdef6e146273b0492a
     name: sysdig
@@ -76,4 +105,4 @@ entries:
     urls:
     - https://github.com/bcgov/educ-sso-charts/releases/download/sysdig-0.1.0/sysdig-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-23T22:27:58.545960791Z"
+generated: "2026-12-24T15:54:49.223908011Z"
