@@ -1,6 +1,6 @@
 dependencies:
 - name: patroni
   repository: file://../patroni
-  version: 0.0.1
-digest: sha256:d18f25577bafdcf5397b7d389db79cab03c88bb413f2ed883d11c6c379dabbe9
-generated: "2026-12-23T09:03:12.035667-07:00"
+  version: 0.0.2
+digest: sha256:e44bd87f18bd3fa36b92a5804a9789dc58cb59a987baf5a10c7781cb8e8850d4
+generated: "2026-12-23T15:48:54.629426-07:00"

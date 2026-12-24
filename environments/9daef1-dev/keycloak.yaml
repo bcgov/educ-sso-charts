@@ -1,0 +1,49 @@
+# Dedicated, disposable Keycloak staging namespace. Realm import is separate.
+replicaCount: 2
+image:
+  reference: ghcr.io/bcgov/soam@sha256:3fa4f558e022ad84f4d2685f1648f04987df50d8b8703e2d632b0c9dfcd544a2
+  pullPolicy: IfNotPresent
+keycloak:
+  version: 26.6.10.redhat-00001
+  hostname: https://sso-keycloak-9daef1-dev.apps.silver.devops.gov.bc.ca/auth
+admin:
+  username: staging-admin
+# Avoid Kubernetes API access: the staging egress policy permits only local pods/DNS.
+initContainers:
+  - name: staging-database-ready
+    image: ghcr.io/bcgov/backup-container:2.14.0@sha256:de4c3117cbb955bc73e48b19ac4ea948dc7067142083f723c0cbd18dc06dc085
+    command: [/bin/sh, -ec]
+    args:
+      - until pg_isready -h sso-patroni.9daef1-dev.svc.cluster.local -p 5432 -U ssokeycloak -d ssokeycloak; do sleep 5; done
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
+extraEnvs:
+  - name: SOAMAPIURL
+    value: http://127.0.0.1:9/staging-disabled
+  - name: TOKENURL
+    value: http://127.0.0.1:9/staging-disabled
+  - name: CLIENTID
+    value: staging-disabled
+  - name: CLIENTSECRET
+    value: staging-disabled
+readinessProbe:
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  failureThreshold: 30
+patroni:
+  replicaCount: 3
+  persistentVolume:
+    size: 10Gi
+    storageClass: netapp-block-standard
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: '1'
+      memory: 1Gi

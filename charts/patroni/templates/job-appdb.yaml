@@ -22,6 +22,14 @@ spec:
             - |
               set -euo pipefail;
               echo starting
+              # The post-install hook can start before a fresh Patroni leader is ready.
+              for attempt in $(seq 1 120); do
+                if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres; then
+                  break
+                fi
+                sleep 5
+              done
+              pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres
 
               usernames=()
               passwords=()
@@ -36,8 +44,8 @@ spec:
               do
                 password="${passwords[$index]}"
 
-                echo "select 'create database $username' where not exists (select from pg_database where datname = '$username')\gexec" | psql -d postgres
-                psql -d $username -qta --set on_error_stop=1 <<eof
+                echo "select 'create database $username' where not exists (select from pg_database where datname = '$username')\gexec" | psql -v ON_ERROR_STOP=1 -d postgres
+                psql -d $username -qta --set ON_ERROR_STOP=1 <<eof
                 do
                 \$do\$
                 begin

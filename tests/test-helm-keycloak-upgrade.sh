@@ -137,7 +137,8 @@ cmp "$work/live-db.json" "$work/final-db.json"
 mkdir "$work/packages"
 helm package "$root/charts/keycloak" --app-version 26.6.11.redhat-00001 \
   --destination "$work/packages" >/dev/null
-[[ $(helm show chart "$work/packages/sso-keycloak-0.0.2.tgz" | yq '.appVersion') == 26.6.11.redhat-00001 ]]
+chart_version=$(yq '.version' "$root/charts/keycloak/Chart.yaml")
+[[ $(helm show chart "$work/packages/sso-keycloak-$chart_version.tgz" | yq '.appVersion') == 26.6.11.redhat-00001 ]]
 
 # Unspecified versions/images must fail rather than silently deploy an old default.
 if helm template sso-keycloak "$root/charts/keycloak" \

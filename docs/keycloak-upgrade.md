@@ -153,6 +153,8 @@ than cancelling each other.
 
 ## Alternate namespace
 
+The dedicated staging namespace has [provisioning values and instructions](../environments/9daef1-dev/README.md).
+
 An alternate namespace needs its own Helm-managed `sso-keycloak`, namespace-local
 `sso-patroni:5432/ssokeycloak`, backup Deployment, credentials and Route. Provision
 it once with the charts and environment values. A restored copy of an existing

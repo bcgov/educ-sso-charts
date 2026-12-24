@@ -28,6 +28,9 @@ spec:
       labels: {{ include "sso-keycloak.labels" . | nindent 8 }}
     spec:
       initContainers:
+        {{- if .Values.initContainers }}
+        {{- toYaml .Values.initContainers | nindent 8 }}
+        {{- else }}
         - name: {{ .Chart.Name }}-init
           image: openshift/origin-cli:latest
           command:
@@ -51,6 +54,7 @@ spec:
                 echo "Waiting for master pod to be ready..."
                 sleep 5
               done
+        {{- end }}
       serviceAccountName: {{ include "sso-keycloak.serviceAccountName" . }}
       containers:
         - name: {{ .Chart.Name }}

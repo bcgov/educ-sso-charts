@@ -1,7 +1,7 @@
 apiVersion: v1
 name: patroni
 description: "Highly available: HA PostgreSQL cluster."
-version: 0.0.1
+version: 0.0.2
 appVersion: 3.2-p1
 home: https://github.com/bcgov/educ-sso-charts/tree/main/charts/patroni
 sources:
